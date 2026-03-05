@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SignalR Test Client</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; line-height: 1.6; }
+        #status { font-weight: bold; }
+        .connected { color: green; }
+        .disconnected { color: red; }
+        input { width: 400px; padding: 8px; margin-bottom: 10px; }
+        button { padding: 8px 15px; cursor: pointer; }
+        #log { background: #f4f4f4; padding: 10px; border: 1px solid #ddd; margin-top: 20px; height: 200px; overflow-y: auto; }
+    </style>
+</head>
+<body>
+
+    <h2>SignalR Personal Notification Test</h2>
+    
+    <div>
+        <label>EntraID Token:</label><br>
+        <input type="text" id="tokenInput" placeholder="Dán JWT Token vào đây...">
+        <br>
+        <button id="btnConnect">Connect to SignalR</button>
+        <button id="btnDisconnect" style="display:none;">Disconnect</button>
+    </div>
+
+    <p>Status: <span id="status" class="disconnected">Disconnected</span></p>
+
+    <div id="log">
+        <strong>Logs:</strong><br>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
+    <script>
+        const btnConnect = document.getElementById("btnConnect");
+        const btnDisconnect = document.getElementById("btnDisconnect");
+        const tokenInput = document.getElementById("tokenInput");
+        const status = document.getElementById("status");
+        const log = document.getElementById("log");
+
+        let connection = null;
+
+        function addLog(message) {
+            const entry = document.createElement("div");
+            entry.innerText = `[${new Date().toLocaleTimeString()}] ${message}`;
+            log.appendChild(entry);
+            log.scrollTop = log.scrollHeight;
+        }
+
+        btnConnect.onclick = async () => {
+            const token = tokenInput.value.trim();
+            if (!token) {
+                alert("Vui lòng nhập token!");
+                return;
+            }
+
+            // 1. Cấu hình Connection
+            connection = new signalR.HubConnectionBuilder()
+                .withUrl("http://14.161.48.251:55277/notificationHub", { 
+                    accessTokenFactory: () => token 
+                })
+                .withAutomaticReconnect()
+                .build();
+
+            // 2. Lắng nghe sự kiện
+            connection.on("NEW_NOTI", (msg) => {
+                addLog("Get New Notification: " + msg.title);
+                console.log("Notification:", msg);
+            });
+
+            // 3. Bắt đầu kết nối
+            try {
+                addLog("Starting connection...");
+                await connection.start();
+                
+                status.innerText = "Connected";
+                status.className = "connected";
+                btnConnect.style.display = "none";
+                btnDisconnect.style.display = "inline";
+                addLog("Successfully connected to Hub!");
+            } catch (err) {
+                status.innerText = "Connection Failed";
+                status.className = "disconnected";
+                addLog("Error: " + err.message);
+                console.error(err);
+            }
+        };
+
+        btnDisconnect.onclick = async () => {
+            if (connection) {
+                await connection.stop();
+                status.innerText = "Disconnected";
+                status.className = "disconnected";
+                btnConnect.style.display = "inline";
+                btnDisconnect.style.display = "none";
+                addLog("Connection stopped.");
+            }
+        };
+    </script>
+</body>
+</html>
